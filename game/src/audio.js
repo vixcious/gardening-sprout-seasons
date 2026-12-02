@@ -104,4 +104,10 @@ export const sfx = {
   click() {
     tone(700, { type: 'sine', dur: 0.05, gain: 0.2 });
   },
+  wilt() {
+    tone(330, { type: 'triangle', dur: 0.3, gain: 0.25, slideTo: 165 });
+  },
+  rain() {
+    noise({ dur: 0.9, gain: 0.22, freq: 900 });
+  },
 };

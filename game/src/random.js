@@ -19,3 +19,13 @@ export function rngInt(rng, n) {
 export function rngPick(rng, list) {
   return list[rngInt(rng, list.length)];
 }
+
+// Fisher-Yates on a copy, driven by the seeded rng so shuffles stay reproducible.
+export function shuffle(rng, list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = rngInt(rng, i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}

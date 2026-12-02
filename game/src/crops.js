@@ -36,6 +36,13 @@ export function harvestValue(cropId, seasonId) {
   return crop.likes === seasonId ? crop.coins * 2 : crop.coins;
 }
 
+// Days a crop planted today needs in this season (Infinity when it rests all season).
+export function daysToMature(cropId, seasonId) {
+  const rate = growthRate(cropId, seasonId);
+  if (rate === 0) return Infinity;
+  return Math.ceil(CROPS[cropId].days / rate);
+}
+
 export function seasonOf(day) {
   const index = Math.min(SEASONS.length - 1, Math.floor((day - 1) / 7));
   return SEASONS[index];

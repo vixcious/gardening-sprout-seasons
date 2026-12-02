@@ -39,6 +39,9 @@ const world = createWorld(shotName ? shotSeed : 20261202 + (Date.now() % 997));
 const input = createInput(canvas);
 const fx = createFx();
 
+// A small handle for debugging and automated playtests; the game never reads it back.
+window.__sprout = { world, ui: null };
+
 const ui = {
   screen: SCREEN_TITLE,
   mouse: input.mouse,
@@ -46,6 +49,7 @@ const ui = {
   best: loadBest(),
   bannerT: 0,
 };
+window.__sprout.ui = ui;
 
 let view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 function resize() {
@@ -87,7 +91,7 @@ function answerEvents() {
       if (event.type === 'shovel') { fx.puff(c.x, c.y + 14); sfx.shovel(); }
       if (event.type === 'shoo') { fx.poof(c.x + 40, c.y - 20); sfx.shoo(); }
       if (event.type === 'stageup') fx.sparkles(c.x, c.y - 16);
-      if (event.type === 'wilt') fx.poof(c.x, c.y - 10);
+      if (event.type === 'wilt') { fx.poof(c.x, c.y - 10); sfx.wilt(); }
       if (event.type === 'bite') fx.puff(c.x + 40, c.y - 20);
     }
     if (event.type === 'buy') sfx.buy();
@@ -95,6 +99,7 @@ function answerEvents() {
     if (event.type === 'dayend') sfx.dayend();
     if (event.type === 'season') { sfx.season(); ui.bannerT = 0.001; }
     if (event.type === 'rain') {
+      sfx.rain();
       for (let i = 0; i < s.plots.length; i += 3) {
         const c = bedCentre(i);
         fx.droplets(c.x, c.y - 20);
@@ -242,7 +247,7 @@ if (shotName) {
     if (burst.kind === 'leaves') fx.leaves(burst.x, burst.y);
     if (burst.kind === 'sparkles') fx.sparkles(burst.x, burst.y);
   }
-  for (let i = 0; i < 10; i += 1) fx.update(STEP); // droplets mid-fall, leaves mid-flutter
+  for (let i = 0; i < 7; i += 1) fx.update(STEP); // droplets mid-fall, leaves mid-flutter
   let frames = 0;
   const shotLoop = () => {
     render(3.7);
@@ -252,6 +257,7 @@ if (shotName) {
   };
   requestAnimationFrame(shotLoop);
 } else {
+  world.takeEvents(); // the first morning's rain already fell; keep the title card dry
   let last = performance.now();
   let acc = 0;
   let elapsed = 0;

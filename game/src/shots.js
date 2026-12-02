@@ -9,7 +9,7 @@ import { PHASE_FINAL, PHASE_PLAY } from './world.js';
 import { SCREEN_PLAY } from './render.js';
 
 // What a crop is worth per day of bed time if planted today: liked-season bonus at maturity,
-// hated-season stalls, and whether it can still finish before Day 28.
+// seed cost paid back, hated-season stalls, and whether it can still finish before Day 28.
 function cropScore(world, cropId) {
   const s = world.state;
   const crop = CROPS[cropId];
@@ -18,20 +18,26 @@ function cropScore(world, cropId) {
   const effectiveDays = Math.ceil(crop.days / rate);
   if (s.day + effectiveDays > DAYS_TOTAL + 1) return -1;
   const maturitySeason = seasonOf(Math.min(DAYS_TOTAL, s.day + effectiveDays)).id;
-  return harvestValue(cropId, maturitySeason) / effectiveDays;
+  return (harvestValue(cropId, maturitySeason) - crop.seedPrice) / effectiveDays;
+}
+
+// Crops ranked best-first for planting today. A crop already filling many beds ranks lower,
+// so the garden mixes schedules instead of marching in lockstep.
+function rankedCrops(world) {
+  const s = world.state;
+  const growing = {};
+  for (const plot of s.plots) if (plot.crop) growing[plot.crop] = (growing[plot.crop] ?? 0) + 1;
+  const ranked = CROP_ORDER
+    .map((cropId) => ({ cropId, score: cropScore(world, cropId) - 1.2 * (growing[cropId] ?? 0), growing: growing[cropId] ?? 0 }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+  // Cap any one crop at three beds while alternatives exist, so schedules stay mixed.
+  const capped = ranked.filter((entry) => entry.growing < 3);
+  return (capped.length > 0 ? capped : ranked).map((entry) => entry.cropId);
 }
 
 function bestCrop(world) {
-  let best = null;
-  let bestScore = -1;
-  for (const cropId of CROP_ORDER) {
-    const score = cropScore(world, cropId);
-    if (score > bestScore) {
-      bestScore = score;
-      best = cropId;
-    }
-  }
-  return best;
+  return rankedCrops(world)[0] ?? null;
 }
 
 function shooSnails(world) {
@@ -55,7 +61,7 @@ function harvestRipe(world, keepStanding = 0) {
   for (const i of ripe) if (!keep.has(i)) world.clickPlot(i);
 }
 
-function waterBeds(world) {
+function waterBeds(world, reserve = 0) {
   const s = world.state;
   world.selectTool(TOOLS.water);
   const planted = s.plots
@@ -64,7 +70,7 @@ function waterBeds(world) {
     .sort((a, b) => s.plots[a].moisture - s.plots[b].moisture);
   for (const target of [1, 2]) {
     for (const i of planted) {
-      if (s.canLeft <= 0) return;
+      if (s.canLeft <= reserve) return;
       if (s.plots[i].moisture < target) world.clickPlot(i);
     }
   }
@@ -72,15 +78,18 @@ function waterBeds(world) {
 
 function plantBeds(world, limit) {
   const s = world.state;
+  // Clear wilted beds first so they can be replanted.
+  world.selectTool(TOOLS.shovel);
+  s.plots.forEach((plot, i) => {
+    if (plot.wilted) world.clickPlot(i);
+  });
   let planted = 0;
   for (let i = 0; i < s.plots.length && planted < limit; i += 1) {
     if (s.plots[i].crop) continue;
-    const cropId = bestCrop(world);
+    // Best-ranked crop we can actually sow: seed in hand, or affordable at the shop.
+    const cropId = rankedCrops(world).find((id) => s.seeds[id] > 0 || s.coins >= CROPS[id].seedPrice);
     if (!cropId) return;
-    if (s.seeds[cropId] <= 0) {
-      if (s.coins < CROPS[cropId].seedPrice) return;
-      world.buySeed(cropId);
-    }
+    if (s.seeds[cropId] <= 0) world.buySeed(cropId);
     world.selectTool(TOOLS.plant, cropId);
     world.clickPlot(i);
     planted += 1;
@@ -90,7 +99,12 @@ function plantBeds(world, limit) {
 function shop(world) {
   const s = world.state;
   if (!s.hasBigCan && s.coins >= 70) world.buyCan();
-  // Keep a little seed stock of the season's best crop.
+  // Keep at least one seed of every plantable crop in the drawer while the purse allows.
+  for (const cropId of CROP_ORDER) {
+    if (cropScore(world, cropId) > 0 && s.seeds[cropId] < 1 && s.coins > CROPS[cropId].seedPrice + 12) {
+      world.buySeed(cropId);
+    }
+  }
   const cropId = bestCrop(world);
   if (cropId && s.seeds[cropId] < 2 && s.coins > CROPS[cropId].seedPrice + 10) world.buySeed(cropId);
 }
@@ -106,7 +120,9 @@ function playDay(world, { plantLimit = 2, keepStanding = 0 } = {}) {
 function runToDay(world, targetDay) {
   const s = world.state;
   while (s.day < targetDay && s.phase === PHASE_PLAY) {
-    playDay(world, { plantLimit: s.day === 1 ? 4 : 2 });
+    const empty = s.plots.filter((p) => !p.crop).length;
+    // Fill the garden fast at first, then keep a two-a-day stagger so ages stay mixed.
+    playDay(world, { plantLimit: s.day === 1 ? 5 : empty > 5 ? 3 : 2 });
     world.endDay();
     if (s.phase !== PHASE_FINAL) world.advanceDay();
   }
@@ -129,7 +145,7 @@ function stageCover(world) {
   shooSnails(world);
   harvestRipe(world, 2); // two ripe beds stay standing for the camera
   plantBeds(world, 2); // fresh seed mounds for stage 0
-  waterBeds(world);
+  waterBeds(world, 2);
   shop(world);
   // The can in hand, mid-pour over a growing bed.
   let target = findBed(world, (p) => p.crop === 'tomato' && !isMature(p.crop, p.age));
@@ -137,7 +153,7 @@ function stageCover(world) {
   if (target < 0) target = 5;
   world.selectTool(TOOLS.water);
   const c = bedCentre(target);
-  const bursts = [{ kind: 'droplets', x: c.x, y: c.y - 6 }];
+  const bursts = [{ kind: 'droplets', x: c.x - 56, y: c.y + 2 }];
   s.plots.forEach((plot, i) => {
     if (plot.crop && isMature(plot.crop, plot.age)) {
       const p = bedCentre(i);
@@ -150,7 +166,8 @@ function stageCover(world) {
 function stageSpring(world) {
   runToDay(world, 3);
   const s = world.state;
-  plantBeds(world, 2);
+  harvestRipe(world, 1); // one ripe radish stays; the rest become coins and fresh mounds
+  plantBeds(world, 3);
   waterBeds(world);
   let target = findBed(world, (p) => p.crop && p.age > 0 && !isMature(p.crop, p.age));
   if (target < 0) target = findBed(world, (p) => p.crop);
@@ -158,16 +175,16 @@ function stageSpring(world) {
   world.selectTool(TOOLS.water);
   const c = bedCentre(target);
   void s;
-  return { screen: SCREEN_PLAY, mouse: { x: c.x - 26, y: c.y - 30 }, bursts: [{ kind: 'droplets', x: c.x, y: c.y - 6 }], best: 0 };
+  return { screen: SCREEN_PLAY, mouse: { x: c.x - 26, y: c.y - 30 }, bursts: [{ kind: 'droplets', x: c.x - 56, y: c.y + 2 }], best: 0 };
 }
 
 function stageHarvest(world) {
   runToDay(world, 19);
   const s = world.state;
   shooSnails(world);
-  harvestRipe(world, 3); // pumpkins and tomatoes stay ripe for the camera
-  plantBeds(world, 1);
-  waterBeds(world);
+  harvestRipe(world, 4); // pumpkins and tomatoes stay ripe for the camera
+  plantBeds(world, 4); // refill the harvested beds so the garden stays lush
+  waterBeds(world, 2);
   shop(world);
   let target = findBed(world, (p) => p.crop === 'pumpkin' && isMature(p.crop, p.age));
   if (target < 0) target = findBed(world, (p) => p.crop && isMature(p.crop, p.age));

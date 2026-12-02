@@ -7,7 +7,7 @@ import {
   HARVEST_BONUS, SNAILS_FROM_DAY, START_COINS, START_SEEDS, TOOLS,
 } from './config.js';
 import { ageAfterSnailBite, growthRate, harvestValue, isMature, seasonOf, stageFor } from './crops.js';
-import { makeRng, rngInt } from './random.js';
+import { makeRng, rngInt, shuffle } from './random.js';
 
 export const PHASE_PLAY = 'play';
 export const PHASE_SUMMARY = 'summary';
@@ -106,12 +106,12 @@ export function createWorld(seed) {
       emit({ type: 'rain' });
     }
     if (s.day >= SNAILS_FROM_DAY) {
-      const candidates = s.plots
+      const candidates = shuffle(s.rng, s.plots
         .map((plot, i) => (plot.crop && !plot.wilted && !plot.snail ? i : -1))
-        .filter((i) => i >= 0);
+        .filter((i) => i >= 0));
       const count = Math.min(candidates.length, 1 + rngInt(s.rng, 2));
       for (let n = 0; n < count; n += 1) {
-        const pick = candidates.splice(rngInt(s.rng, candidates.length), 1)[0];
+        const pick = candidates[n];
         s.plots[pick].snail = true;
         emit({ type: 'snail', plot: pick });
       }

@@ -3,11 +3,11 @@
 // answers every action. Pure drawing — state lives in world.js, timing in main.js.
 
 import {
-  BIGCAN_BUTTON, BIG_CAN_PRICE, CROP_ORDER, CROPS, FIELD, GRID, PALETTE, PANEL, PAUSE_BUTTON,
-  SEED_PANEL, SLEEP_BUTTON, TOOL_BUTTONS, TOOL_BUTTON_H, TOOL_BUTTON_Y, TOOLS, buyButtonRect,
-  harvestRowRect, plotRect, seedRowRect,
+  BIGCAN_BUTTON, BIG_CAN_PRICE, CROP_ORDER, CROPS, FIELD, GRID, HARVEST_PANEL, PALETTE, PANEL,
+  PAUSE_BUTTON, SEED_PANEL, SLEEP_BUTTON, TOOL_BUTTONS, TOOL_BUTTON_H, TOOL_BUTTON_Y, TOOLS,
+  buyButtonRect, harvestRowRect, plotRect, seedRowRect,
 } from './config.js';
-import { STAGE_GROWING, STAGE_MATURE, STAGE_SEED, STAGE_SPROUT, harvestValue, stageFor } from './crops.js';
+import { STAGE_GROWING, STAGE_MATURE, STAGE_SEED, STAGE_SPROUT, daysToMature, harvestValue, stageFor } from './crops.js';
 import { PHASE_FINAL, PHASE_SUMMARY } from './world.js';
 import { makeRng } from './random.js';
 
@@ -35,7 +35,7 @@ export function createFx() {
         g: kind === 'droplet' ? 260 : kind === 'leaf' ? 60 : -12,
         life: 0,
         max: 0.55 + rng() * 0.5,
-        size: 3 + rng() * 4,
+        size: kind === 'droplet' ? 4.5 + rng() * 3.5 : 3 + rng() * 4,
         color,
         spin: rng() * Math.PI * 2,
       });
@@ -43,9 +43,9 @@ export function createFx() {
   }
 
   return {
-    droplets(x, y) { add('droplet', x, y - 26, 14, 46, PALETTE.water); },
+    droplets(x, y) { add('droplet', x, y - 30, 18, 40, PALETTE.water); },
     leaves(x, y) { add('leaf', x, y, 10, 30, PALETTE.leaf); },
-    sparkles(x, y) { add('sparkle', x, y, 8, 34, '#ffd94d'); },
+    sparkles(x, y) { add('sparkle', x, y, 6, 46, '#ffd94d'); },
     puff(x, y) { add('puff', x, y, 7, 22, '#c9a06b'); },
     poof(x, y) { add('poof', x, y, 8, 20, '#e8e2d4'); },
     floatText(text, x, y, color = PALETTE.ink) { floaters.push({ text, x, y, color, t: 0 }); },
@@ -85,7 +85,7 @@ export function createFx() {
         } else if (p.kind === 'sparkle') {
           ctx.rotate(p.spin * 0.4);
           ctx.fillStyle = p.color;
-          const s = p.size * 1.6;
+          const s = p.size * 1.05;
           ctx.beginPath();
           ctx.moveTo(0, -s); ctx.lineTo(s * 0.28, -s * 0.28); ctx.lineTo(s, 0); ctx.lineTo(s * 0.28, s * 0.28);
           ctx.lineTo(0, s); ctx.lineTo(-s * 0.28, s * 0.28); ctx.lineTo(-s, 0); ctx.lineTo(-s * 0.28, -s * 0.28);
@@ -440,11 +440,18 @@ function drawPlant(ctx, cropId, stage, x, y, s, t) {
   } else if (cropId === 'tomato') {
     const bushR = stage === STAGE_SPROUT ? s * 0.26 : stage === STAGE_GROWING ? s * 0.4 : s * 0.48;
     const bushY = -bushR * 0.85;
+    // wooden stake the vine climbs
+    ctx.strokeStyle = '#a9743f';
+    ctx.lineWidth = s * 0.06;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.16, 0);
+    ctx.lineTo(s * 0.16, -s * 0.95);
+    ctx.stroke();
     ctx.strokeStyle = LD;
     ctx.lineWidth = s * 0.05;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, bushY);
+    ctx.quadraticCurveTo(s * 0.12, bushY * 0.5, s * 0.05, bushY);
     ctx.stroke();
     ctx.fillStyle = L;
     for (const [dx, dy, r] of [[-0.5, 0.15, 0.62], [0.5, 0.15, 0.62], [0, -0.35, 0.78], [0, 0.25, 0.7]]) {
@@ -471,21 +478,25 @@ function drawPlant(ctx, cropId, stage, x, y, s, t) {
       }
     }
   } else if (cropId === 'pumpkin') {
-    // vine curling along the soil
+    // vine curling along the soil, with broad round leaves
     ctx.strokeStyle = LD;
-    ctx.lineWidth = s * 0.045;
+    ctx.lineWidth = s * 0.06;
     ctx.beginPath();
     ctx.moveTo(-s * 0.55, -s * 0.02);
-    ctx.quadraticCurveTo(-s * 0.2, -s * 0.16, s * 0.1, -s * 0.05);
-    ctx.quadraticCurveTo(s * 0.35, s * 0.02, s * 0.55, -s * 0.08);
+    ctx.quadraticCurveTo(-s * 0.2, -s * 0.18, s * 0.1, -s * 0.05);
+    ctx.quadraticCurveTo(s * 0.35, s * 0.02, s * 0.55, -s * 0.1);
     ctx.stroke();
-    const leaves = stage === STAGE_SPROUT ? 2 : stage === STAGE_GROWING ? 3 : 4;
+    const leaves = stage === STAGE_SPROUT ? 3 : stage === STAGE_GROWING ? 4 : 5;
     for (let i = 0; i < leaves; i += 1) {
-      const lx = -s * 0.45 + i * s * 0.3;
-      leaf(ctx, lx, -s * 0.06, s * (stage === STAGE_SPROUT ? 0.3 : 0.42), -0.4 + i * 0.25, i % 2 ? LD : L);
+      const lx = -s * 0.48 + i * s * 0.26;
+      const ly = -s * 0.08 - (i % 2) * s * 0.1;
+      ctx.fillStyle = i % 2 ? LD : L;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, s * 0.17, s * 0.13, -0.4 + i * 0.22, 0, Math.PI * 2);
+      ctx.fill();
     }
     if (stage >= STAGE_GROWING) {
-      const r = stage === STAGE_MATURE ? s * 0.42 : s * 0.2;
+      const r = stage === STAGE_MATURE ? s * 0.42 : s * 0.27;
       const py = -r * 0.55;
       ctx.fillStyle = stage === STAGE_MATURE ? '#f08c1e' : '#8fbf5f';
       ctx.beginPath();
@@ -750,16 +761,24 @@ function drawPanels(ctx, world, ui) {
       roundRect(ctx, row.x, row.y, row.w, row.h, 9);
       ctx.stroke();
     }
-    drawCropIcon(ctx, cropId, row.x + 26, row.y + row.h / 2, 30);
-    text(ctx, crop.name, row.x + 52, row.y + 13, { size: 17, weight: 800 });
+    drawCropIcon(ctx, cropId, row.x + 26, row.y + row.h / 2, 28);
+    text(ctx, crop.name, row.x + 52, row.y + 12, { size: 16.5, weight: 800 });
     const season = world.season();
     const likesNow = crop.likes === season.id;
+    const needed = daysToMature(cropId, season.id);
+    const seasonNote = needed === Infinity
+      ? `rests in ${season.name}`
+      : likesNow
+        ? `loves ${season.name}!`
+        : needed > crop.days
+          ? `slow in ${season.name}`
+          : `loves ${crop.likes}`;
     text(
       ctx,
-      `${crop.days}d · ${harvestValue(cropId, season.id)}c${likesNow ? ' (loves ' + season.name + '!)' : ' · loves ' + crop.likes}`,
+      needed === Infinity ? seasonNote : `${needed}d · ${harvestValue(cropId, season.id)}c · ${seasonNote}`,
       row.x + 52,
-      row.y + 30,
-      { size: 12.5, weight: 600, color: likesNow ? PALETTE.good : PALETTE.inkSoft },
+      row.y + 27,
+      { size: 12.5, weight: 600, color: likesNow ? PALETTE.good : needed === Infinity ? PALETTE.bad : PALETTE.inkSoft },
     );
     text(ctx, `× ${s.seeds[cropId]}`, row.x + row.w - 140, row.y + row.h / 2, { size: 19, weight: 800, align: 'right' });
     const buy = buyButtonRect(i);
@@ -786,14 +805,14 @@ function drawPanels(ctx, world, ui) {
     text(ctx, '10 waters/day', bc.x + bc.w + 76, bc.y + bc.h / 2, { size: 13, weight: 600, color: PALETTE.inkSoft });
   }
 
-  text(ctx, 'Harvest basket', SEED_PANEL.x, PANEL.y + 246, { size: 20, weight: 800 });
+  text(ctx, 'Harvest basket', SEED_PANEL.x, HARVEST_PANEL.y + 12, { size: 20, weight: 800 });
+  text(ctx, `Earned: ${s.earnedTotal} coins`, SEED_PANEL.x + SEED_PANEL.w, HARVEST_PANEL.y + 13, { size: 14, weight: 700, color: PALETTE.inkSoft, align: 'right' });
   CROP_ORDER.forEach((cropId, i) => {
     const row = harvestRowRect(i);
-    drawCropIcon(ctx, cropId, row.x + 20, row.y + row.h / 2, 24);
+    drawCropIcon(ctx, cropId, row.x + 20, row.y + row.h / 2, 22);
     text(ctx, CROPS[cropId].name, row.x + 44, row.y + row.h / 2, { size: 15, weight: 700 });
     text(ctx, `× ${s.harvests[cropId]}`, row.x + row.w - 8, row.y + row.h / 2, { size: 16, weight: 800, align: 'right' });
   });
-  text(ctx, `Earned so far: ${s.earnedTotal} coins`, SEED_PANEL.x, PANEL.y + 392, { size: 14, weight: 700, color: PALETTE.inkSoft });
   void ui;
 }
 
@@ -1021,8 +1040,8 @@ function drawTitle(ctx, world, ui, t) {
   ctx.lineWidth = 3;
   roundRect(ctx, x, y, w, h, 20);
   ctx.stroke();
-  drawCropIcon(ctx, 'pumpkin', FIELD.width / 2 - 150, y + 58, 44);
-  drawCropIcon(ctx, 'radish', FIELD.width / 2 + 150, y + 58, 44);
+  drawCropIcon(ctx, 'pumpkin', FIELD.width / 2 - 228, y + 58, 40);
+  drawCropIcon(ctx, 'radish', FIELD.width / 2 + 228, y + 58, 40);
   text(ctx, 'Sprout & Seasons', FIELD.width / 2, y + 58, { size: 44, weight: 800, align: 'center' });
   text(ctx, 'One garden, 28 days, four seasons.', FIELD.width / 2, y + 100, { size: 18, weight: 600, align: 'center', color: PALETTE.inkSoft });
 

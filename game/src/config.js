@@ -60,20 +60,20 @@ export const TOOLS = { plant: 'plant', water: 'water', harvest: 'harvest', shove
 
 export const TOPBAR = { x: 0, y: 0, w: FIELD.width, h: 64 };
 export const CALENDAR = { x: 372, y: 8, cellW: 52, cellH: 48, gap: 4 };
-export const PANEL = { x: 768, y: 150, w: 464, h: 408 };
-export const SEED_PANEL = { x: PANEL.x + 16, y: PANEL.y + 14, w: PANEL.w - 32, rowH: 46 };
-export const HARVEST_PANEL = { x: PANEL.x + 16, y: PANEL.y + 232, w: PANEL.w - 32, rowH: 34 };
+export const PANEL = { x: 768, y: 150, w: 464, h: 430 };
+export const SEED_PANEL = { x: PANEL.x + 16, y: PANEL.y + 14, w: PANEL.w - 32, rowH: 44 };
+export const HARVEST_PANEL = { x: PANEL.x + 16, y: PANEL.y + 274, w: PANEL.w - 32, rowH: 30 };
 export const TOOLBAR = { x: 52, y: 592, h: 104 };
 
 export function seedRowRect(i) {
-  return { x: SEED_PANEL.x, y: SEED_PANEL.y + 30 + i * SEED_PANEL.rowH, w: SEED_PANEL.w, h: SEED_PANEL.rowH - 6 };
+  return { x: SEED_PANEL.x, y: SEED_PANEL.y + 28 + i * SEED_PANEL.rowH, w: SEED_PANEL.w, h: SEED_PANEL.rowH - 6 };
 }
 export function buyButtonRect(i) {
   const row = seedRowRect(i);
   return { x: row.x + row.w - 108, y: row.y + 4, w: 100, h: row.h - 8 };
 }
 export function harvestRowRect(i) {
-  return { x: HARVEST_PANEL.x, y: HARVEST_PANEL.y + 30 + i * HARVEST_PANEL.rowH, w: HARVEST_PANEL.w, h: HARVEST_PANEL.rowH - 4 };
+  return { x: HARVEST_PANEL.x, y: HARVEST_PANEL.y + 24 + i * HARVEST_PANEL.rowH, w: HARVEST_PANEL.w, h: HARVEST_PANEL.rowH - 4 };
 }
 
 export const TOOL_BUTTONS = [
@@ -88,7 +88,7 @@ export const TOOL_BUTTONS = [
 export const TOOL_BUTTON_Y = 604;
 export const TOOL_BUTTON_H = 64;
 export const SLEEP_BUTTON = { x: 952, y: 604, w: 276, h: 64 };
-export const BIGCAN_BUTTON = { x: PANEL.x + 16, y: PANEL.y + 356, w: 200, h: 40 };
+export const BIGCAN_BUTTON = { x: PANEL.x + 16, y: PANEL.y + 222, w: 200, h: 38 };
 export const PAUSE_BUTTON = { x: 1188, y: 76, w: 64, h: 36 };
 
 export const KEYS = {

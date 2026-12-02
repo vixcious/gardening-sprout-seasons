@@ -74,6 +74,7 @@ export function createInput(canvas) {
     input.mouse.x = p.x;
     input.mouse.y = p.y;
     input.mouse.down = true;
+    input.mouse.inside = true; // touch taps have no hover move first
     input.clicks.push({ x: p.x, y: p.y });
   });
   window.addEventListener('pointerup', () => {
